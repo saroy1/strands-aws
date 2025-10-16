@@ -25,12 +25,29 @@ based on the user's query.
 import os
 import sys
 from pathlib import Path
+import boto3
 from strands import Agent
 from strands_tools import use_llm, memory
+
+# Set AWS region for all interactions
+AWS_REGION = os.environ.get("AWS_REGION", "us-east-1")
+os.environ["AWS_DEFAULT_REGION"] = AWS_REGION
+os.environ["AWS_REGION"] = AWS_REGION
+
+# Configure boto3 default session
+boto3.setup_default_session(region_name=AWS_REGION)
+
+print(f"AWS Region configured: {AWS_REGION}")
 
 # Set knowledge base ID (can be overridden by environment variable)
 DEFAULT_KB_ID = "demokb123"
 KB_ID = os.environ.get("STRANDS_KNOWLEDGE_BASE_ID")
+
+# Ensure AWS credentials and region are properly configured for Strands tools
+if not os.environ.get("AWS_ACCESS_KEY_ID"):
+    print("⚠️  Warning: AWS_ACCESS_KEY_ID not set. Using default credential chain.")
+if not os.environ.get("AWS_SECRET_ACCESS_KEY"):
+    print("⚠️  Warning: AWS_SECRET_ACCESS_KEY not set. Using default credential chain.")
 
 if not KB_ID:
     print("\n⚠️  Warning: STRANDS_KNOWLEDGE_BASE_ID environment variable is not set!")
@@ -114,6 +131,8 @@ def determine_action(agent, query):
 
 def run_kb_agent(query):
     """Process a user query with the knowledge base agent."""
+    # Ensure AWS region is set for this agent's tools
+    os.environ["AWS_REGION"] = AWS_REGION
     agent = Agent(tools=[memory, use_llm])
     
     # Determine the action - store or retrieve
@@ -131,7 +150,7 @@ def run_kb_agent(query):
         result = agent.tool.memory(
             action="retrieve", 
             query=query,
-            min_score=0.0001, # Set minimum score threshold (adjust lower if retrievals fail, adjust higher to avoid hallucinations)
+            min_score=0.00001, # Set minimum score threshold (adjust lower if retrievals fail, adjust higher to avoid hallucinations)
             max_results=9     # Retrieve a good number of results
         )
         # Convert the result to a string to extract just the content text
